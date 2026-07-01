@@ -1,0 +1,65 @@
+digraph medallion {
+    rankdir=TB;
+    compound=true;
+    bgcolor="#ffffff";
+    fontname="Segoe UI";
+    graph [fontsize=20, margin=0.3];
+    node [fontname="Segoe UI", fontsize=12, style="rounded,filled", shape=box, margin="0.2,0.12"];
+    edge [fontname="Segoe UI", fontsize=11, color="#666666"];
+
+    subgraph cluster_bronze {
+        label="BRONZE: Raw open data (data.gouv.fr, untouched)";
+        labelloc=t; fontsize=16; fontcolor="#5a3a1a";
+        style="rounded,filled"; color="#b5651d"; fillcolor="#fbf3ea"; penwidth=2;
+        node [shape=cylinder, fillcolor="#f6e4cf", color="#b5651d", fontcolor="#5a3a1a", height=1.1];
+        B1 [label="caract-2024.csv\n54,402 rows\n1 / accident"];
+        B2 [label="lieux-2024.csv\n70,248 rows\nlocation segments"];
+        B3 [label="usagers-2024.csv\n125,187 rows\n1 / person"];
+        B4 [label="vehicules-2024.csv\n92,678 rows\n1 / vehicle"];
+        {rank=same; B1 -> B2 -> B3 -> B4 [style=invis]}
+    }
+
+    subgraph cluster_silver {
+        label="SILVER: Cleaned, standardized, enriched";
+        labelloc=t; fontsize=16; fontcolor="#233240";
+        style="rounded,filled"; color="#5b7086"; fillcolor="#f3f5f7"; penwidth=2;
+        node [shape=box, fillcolor="#e9edf1", color="#5b7086", fontcolor="#233240"];
+        S1 [label="silver_caracteristiques\njour/mois/an/hrmn → timestamp\nlat/long comma-decimal → float\nsentinel '-1' → NULL\n+ time_of_day, weekday, is_weekend"];
+        S2 [label="silver_lieux\nvma → numeric, out-of-range → NULL\nresolved to 1 row / accident\nsentinel '-1' / ' -1' → NULL"];
+        S3 [label="silver_usagers\nage = an − an_nais, bounds-checked\nactp unified to one string type\ngrav recoded to severity scale"];
+        S4 [label="silver_vehicules\n24 orphan vehicles removed\ncatv = -1 anomaly → NULL\nexact duplicates removed"];
+        {rank=same; S1 -> S2 -> S3 -> S4 [style=invis]}
+    }
+
+    INTEGRATE [label="Cross-table integration\nNum_Acc / id_vehicule referential checks\n+ full dedup pass", shape=hexagon, style=filled, fillcolor="#dfe7ee", color="#3f5b73", fontcolor="#1c2b38", penwidth=2, margin="0.3,0.15"];
+
+    subgraph cluster_gold {
+        label="GOLD: Analytical model (star schema)";
+        labelloc=t; fontsize=16; fontcolor="#5c4400"; margin=25;
+        style="rounded,filled"; color="#c9950a"; fillcolor="#fffaf0"; penwidth=2;
+        node [shape=box, fillcolor="#fdf0cd", color="#c9950a", fontcolor="#5c4400"];
+        DD [label="DIM_DATE\ndate, year, month\nweekday, time_of_day\nis_weekend"];
+        DL [label="DIM_LOCATION\nlat, long, dept, commune\nroad_category, surface\nvma_clean"];
+        FACT [label="FACT_ACCIDENT_INVOLVEMENT\ngrain: 1 row / person / accident\nseverity_code, is_fatal, is_hospitalized,\nage, nb_vehicles_involved", fillcolor="#ffd873", color="#a86b00", fontcolor="#3e2703", penwidth=3];
+        DV [label="DIM_VEHICLE\ncategory, motor_type\nmaneuver\nfixed_obstacle"];
+        DC [label="DIM_CONDITIONS\nweather, collision_type\nlight_conditions\nintersection_type"];
+        DP [label="DIM_PERSON\nrole, sex, age_band\nsafety_equipment"];
+        {rank=same; DD -> DL -> FACT -> DV -> DC -> DP [style=invis]}
+    }
+
+    subgraph cluster_bi {
+        label="BI / CONSUMPTION";
+        labelloc=t; fontsize=16; fontcolor="#0d3c61";
+        style="rounded,filled"; color="#1565c0"; fillcolor="#eef6fd"; penwidth=2;
+        node [shape=box, fillcolor="#dcedfb", color="#1565c0", fontcolor="#0d3c61"];
+        ST [label="Streamlit\ndata-quality dashboard\n(Streamlit Community Cloud)"];
+        NB [label="Jupyter\nprofiling notebook\n(documentation & analysis)"];
+        PBI [label="Power BI / Tableau (future)\nseverity trends · hotspot maps"];
+        {rank=same; ST -> NB -> PBI [style=invis]}
+    }
+
+    B2 -> S2 [ltail=cluster_bronze, lhead=cluster_silver, penwidth=2.5, color="#444444", minlen=2];
+    S2 -> INTEGRATE [ltail=cluster_silver, penwidth=2.5, color="#444444"];
+    INTEGRATE -> DL [lhead=cluster_gold, penwidth=2.5, color="#444444"];
+    FACT -> NB [ltail=cluster_gold, lhead=cluster_bi, penwidth=2.5, color="#444444", minlen=2];
+}

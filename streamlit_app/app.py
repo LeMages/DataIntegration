@@ -27,7 +27,6 @@ DATA_DIR = REPO_ROOT / "datasets"
 
 st.set_page_config(
     page_title="BAAC 2024 - Data Quality Dashboard",
-    page_icon="🚦",
     layout="wide",
 )
 
@@ -42,7 +41,7 @@ def get_integrated(_dfs: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return dq.build_integrated_table(_dfs)
 
 
-st.title("🚦 Data Quality Dashboard — French Road Safety 2024 (BAAC)")
+st.title("Data Quality Dashboard: French Road Safety 2024 (BAAC)")
 st.caption(
     "Interactive data-quality profiling for the 4 raw open-data tables "
     "(caractéristiques, lieux, usagers, véhicules). Source: "
@@ -76,12 +75,12 @@ with st.sidebar:
 df = dfs[selected_table]
 
 tab_overview, tab_missing, tab_validity, tab_dup, tab_summary = st.tabs(
-    ["📋 Overview", "🕳️ Missingness", "⚠️ Validity & Anomalies", "🧬 Duplicates & Integrity", "📊 Quality Summary"]
+    ["Overview", "Missingness", "Validity & Anomalies", "Duplicates & Integrity", "Quality Summary"]
 )
 
 # ---------------------------------------------------------------- Overview
 with tab_overview:
-    st.subheader(f"Column inventory — `{selected_table}`")
+    st.subheader(f"Column inventory for `{selected_table}`")
     st.dataframe(dq.column_inventory(df, selected_table), width='stretch', hide_index=True)
 
     st.subheader("Sample rows")
@@ -89,7 +88,7 @@ with tab_overview:
 
     with st.expander("Column descriptions (data dictionary)"):
         for col, meta in dq.CODEBOOK.get(selected_table, {}).items():
-            st.markdown(f"**`{col}`** — {meta['desc']}")
+            st.markdown(f"**`{col}`**: {meta['desc']}")
             if "codes" in meta:
                 codes_df = pd.DataFrame(
                     [{"code": k, "meaning": v} for k, v in meta["codes"].items()]
@@ -98,7 +97,7 @@ with tab_overview:
 
 # ---------------------------------------------------------------- Missingness
 with tab_missing:
-    st.subheader(f"Missing values — `{selected_table}`")
+    st.subheader(f"Missing values for `{selected_table}`")
     report = dq.combined_missing_report(df)
     report_display = report.reset_index().rename(columns={"index": "column"})
 
@@ -116,7 +115,7 @@ with tab_missing:
                 y="column",
                 orientation="h",
                 labels={"pct_missing_total": "% missing (NaN + sentinel)", "column": "column"},
-                title=f"% missing by column — {selected_table}",
+                title=f"% missing by column for {selected_table}",
                 color="pct_missing_total",
                 color_continuous_scale="Reds",
             )
@@ -127,12 +126,12 @@ with tab_missing:
     st.info(
         "**True missing** = empty cell / NaN in the CSV. **Sentinel missing** = value coded "
         "as `-1` (or `' -1'` with a leading space), which the BAAC codebook uses to mean "
-        "\"not filled in\" — technically present, semantically missing."
+        "\"not filled in\": technically present but semantically missing."
     )
 
 # ---------------------------------------------------------------- Validity & anomalies
 with tab_validity:
-    st.subheader(f"Categorical anomalies — `{selected_table}`")
+    st.subheader(f"Categorical anomalies in `{selected_table}`")
     anomalies = dq.categorical_anomaly_report(df, selected_table)
     if anomalies.empty:
         st.success("No values outside the documented code list were found for this table's coded columns.")
@@ -238,7 +237,7 @@ with tab_summary:
 
     st.markdown(
         """
-        **Scoring method** (simple, transparent, course-appropriate — not a formal DQ framework):
+        **Scoring method** (kept simple and transparent, not a formal DQ framework):
         - **Completeness** = 100 − average(% missing, incl. sentinel `-1`) across all columns.
         - **Validity** = 100 − (% of rows with an out-of-vocabulary value in any coded column).
         - **Uniqueness** = 100 − (% of exact full-row duplicates).
@@ -250,7 +249,7 @@ with tab_summary:
     st.subheader("Integrated (person-level) table preview")
     st.caption(
         "Result of joining usagers + vehicules + caract + lieux (first location segment per "
-        "accident) — see `dq.build_integrated_table()` / the profiling notebook §A.3."
+        "accident), see `dq.build_integrated_table()` / the profiling notebook section A.3."
     )
     integrated = get_integrated(dfs)
     st.write(f"Shape: {integrated.shape[0]:,} rows × {integrated.shape[1]} columns")
